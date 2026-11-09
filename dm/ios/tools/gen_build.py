@@ -2,7 +2,8 @@
 # without hand-copying lists: when the Makefile changes, the next iOS build follows automatically.
 #   Gen/src/<flat name>   symlinks to source files (excluding main.c and front_mac.m; main.c is linked separately to Gen/main/main.c and compiled with -Dmain=dm_main)
 #   stdout            xcconfig lines: HEADER_SEARCH_PATHS (-I directories + the directory of every source file, so relative includes resolve as usual),
-#                     OTHER_CFLAGS (-D), frameworks (Cocoa is replaced by what the UIKit side already has, skipped)
+#                     OTHER_CFLAGS (-D), frameworks (only those the iOS SDK has: a Mac-only one, such as Cocoa, which the UIKit side replaces, or IOBluetooth,
+#                     which only Mac code under TARGET_OS_OSX uses, would fail the link; each one left out is named on stderr)
 # Usage: gen_build.py <dm/host dir> <Gen dir>
 import os, shlex, subprocess, sys
 host, gen = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
@@ -51,4 +52,8 @@ if renderer == 'metal4':
 defs.append('-Werror=unguarded-availability-new')   # every API newer than the minimum OS is a build error, not a launch crash
 print('OTHER_CFLAGS = $(inherited) ' + ' '.join(defs))
 print('IPHONEOS_DEPLOYMENT_TARGET = ' + ('26.0' if renderer == 'metal4' else os.environ.get('DM_IOS_MIN', '16.1')))
-print('DM_FRAMEWORKS = ' + ' '.join(f'{flag} {name}' for flag, name in fws if name != 'Cocoa'))
+sdk = subprocess.run(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'], capture_output=True, text=True, check=True).stdout.strip()
+fws = list(dict.fromkeys(fws))
+mac_only = {name for _, name in fws if not os.path.isdir(f'{sdk}/System/Library/Frameworks/{name}.framework')}
+if mac_only: print('gen_build: not in the iOS SDK, left out of the link: ' + ' '.join(sorted(mac_only)), file=sys.stderr)
+print('DM_FRAMEWORKS = ' + ' '.join(f'{flag} {name}' for flag, name in fws if name not in mac_only))
