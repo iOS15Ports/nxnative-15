@@ -29,7 +29,7 @@ enum PrewarmUpload {
     // NSRegularExpression, not Regex literals: those need iOS 16, this build also targets iOS 15.
     private static let rowPattern = "S\\t[0-9a-f]{16}_b\\t[0-7]|C\\t[0-9a-f]{16}_b|G\\t[0-9a-f]{16}\\t[0-9a-f]{16}|(?:R\\t|M\\t(?:-|[0-9a-f]{16}_b)\\t)(?:[0-9a-f]{864}|[0-9a-f]{880}|[0-9a-f]{1008}|[0-9a-f]{1024})"
 
-    private static func wholeMatch(_ value: String, _ pattern: String) -> Bool {
+    static func wholeMatch(_ value: String, _ pattern: String) -> Bool {
         guard let regex = try? NSRegularExpression(pattern: "^(?:\(pattern))$") else { return false }
         return regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) != nil
     }
@@ -421,7 +421,7 @@ enum PrewarmManifestUpdate {
 
     static var titleID: String? {
         guard let title = Bundle.main.object(forInfoDictionaryKey: "DMTitleID") as? String,
-              wholeMatch(title, "[0-9A-F]{16}") else { return nil }
+              PrewarmUpload.wholeMatch(title, "[0-9A-F]{16}") else { return nil }
         return title
     }
 
