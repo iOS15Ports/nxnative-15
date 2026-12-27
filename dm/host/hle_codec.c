@@ -443,15 +443,12 @@ HLE_FORCE("_ZN2nn5codec36InitializeHardwareOpusDecoderManagerEPNS0_30HardwareOpu
     if (!(m->dec = calloc((size_t)m->cap, sizeof *m->dec))) die("Opus manager calloc");
     hle_bind_system_event(event, 1);   // the SDK creates it; the game destroys it after FinalizeHardwareOpusDecoderManager (main+0xad27c4)
     *(opus_mgr **)gm = m;
-    opus_trace_record("mgr_init", gm, m, NULL, m->ndec, m->cap, m->dec, 1);
     return 0;
 }
 HLE_FORCE("_ZN2nn5codec34FinalizeHardwareOpusDecoderManagerEPNS0_30HardwareOpusDecoderManagerTypeE", "hwopus service; host manager state", void, h_codec_HwOpusMgrFini, void *gm) {
     opus_mgr *m = *(opus_mgr **)gm; if (!m) return;
-    opus_trace_record("mgr_fini_enter", gm, m, NULL, 0, 0, NULL, 0);
     for (int i = 0; i < m->ndec; i++) if (m->dec[i]) m->dec[i]->m = NULL;
     *(opus_mgr **)gm = NULL; pthread_mutex_destroy(&m->lock);
-    opus_trace_record("mgr_fini_release", gm, m, NULL, 0, 0, NULL, 0);
     free(m->dec); free(m);
 }
 HLE_FORCE("_ZN2nn5codec47GetHardwareOpusDecoderManagerTotalIoBufferCountEPKNS0_30HardwareOpusDecoderManagerTypeE", "hwopus service; host manager state", int, h_codec_HwOpusMgrTotalIo, const void *gm) {
@@ -483,7 +480,6 @@ HLE_FORCE("_ZN2nn5codec29InitializeHardwareOpusDecoderEPNS0_23HardwareOpusDecode
     pthread_mutex_lock(&m->lock);
     if (m->ndec == m->cap) { m->cap *= 2; opus_dec **dec = realloc(m->dec, (size_t)m->cap * sizeof *m->dec); if (!dec) die("Opus manager realloc"); m->dec = dec; }
     m->dec[m->ndec++] = d;
-    opus_trace_record("dec_init_append", gd, m, d, m->ndec, m->cap, m->dec, 1);
     pthread_mutex_unlock(&m->lock);
     objmap_put(OPUS_MGR_KEY(gd), d);
     return 0;
@@ -497,14 +493,10 @@ static int opus_mgr_dec_fini(void *gd) {
     opus_dec *d = objmap_get(OPUS_MGR_KEY(gd)); if (!d) return 0;
     objmap_del(OPUS_MGR_KEY(gd));
     opus_mgr *m = d->m;
-    opus_trace_record("dec_fini_manager", gd, m, d, 0, 0, NULL, 0);
     if (m) {
         pthread_mutex_lock(&m->lock);
-        opus_trace_record("dec_fini_locked", gd, m, d, m->ndec, m->cap, m->dec, 1);
-        if (opus_mgr_bad(m)) opus_trace_dump("decoder fini");
         opus_dec_clear(d);
         for (int i = 0; i < m->ndec; i++) if (m->dec[i] == d) { m->dec[i] = m->dec[--m->ndec]; break; }
-        opus_trace_record("dec_fini_removed", gd, m, d, m->ndec, m->cap, m->dec, 1);
         pthread_mutex_unlock(&m->lock);
     } else opus_dec_clear(d);
     hw_opus_single_destroy(d->dec); free(d);
@@ -515,7 +507,6 @@ static int opus_mgr_dec_reset(void *gd) {
     if (d->m) pthread_mutex_lock(&d->m->lock);
     opus_dec_clear(d); hw_opus_single_reset(d->dec);
     if (d->m) pthread_mutex_unlock(&d->m->lock);
-    pthread_mutex_unlock(&g_opus_dec_registry_lock);
     return 1;
 }
 HLE_FORCE("_ZN2nn5codec36EnqueueOpusDataToHardwareOpusDecoderEPNS0_23HardwareOpusDecoderTypeEPmPKvm", "hwopus service; queued for ExecuteHardwareOpusDecoderDecoding", int, h_codec_HwOpusEnqueue,
