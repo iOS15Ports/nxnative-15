@@ -67,7 +67,7 @@ private func gameMenuItems() -> [UIMenuElement] {
         let upload = UIAction(title: PrewarmUpload.label, state: PrewarmUpload.enabled ? .on : .off) { _ in
             PrewarmUpload.setEnabled(!PrewarmUpload.enabled)
         }
-        upload.subtitle = PrewarmUpload.detail
+        if #available(iOS 16.0, *) { upload.subtitle = PrewarmUpload.detail }
         items.append(UIMenu(options: .displayInline, children: [upload]))
     }
     // First, above the layout and the settings: it is the one mid-game action a player reaches for often
@@ -112,13 +112,16 @@ private func gameMenuRow(_ m: LauncherModel, _ s: Setting) -> UIMenuElement {
     func pick(_ v: String) { m.choose(s, v); _ = dm_setting_live(s.env, v) }
     if s.kind == "toggle" {
         let a = UIAction(title: s.label, attributes: attributes, state: now == s.onValue ? .on : .off) { _ in pick(now == s.onValue ? s.offValue : s.onValue) }
-        if fixed { a.subtitle = GameMenuText.fixedSetting.text }
+        if #available(iOS 16.0, *), fixed { a.subtitle = GameMenuText.fixedSetting.text }
         return a
     }
     let options = offeredOptions(s, current: now)
     let current = options.first { $0[0] == now }?[1] ?? now
     let actions = options.map { o in UIAction(title: o[1], attributes: attributes, state: o[0] == now ? .on : .off) { _ in pick(o[0]) } }
-    return UIMenu(title: s.label, subtitle: fixed ? "\(current) · \(GameMenuText.fixedSetting.text)" : nil, options: .singleSelection, children: actions)
+    if #available(iOS 16.0, *) {
+        return UIMenu(title: s.label, subtitle: fixed ? "\(current) · \(GameMenuText.fixedSetting.text)" : nil, options: .singleSelection, children: actions)
+    }
+    return UIMenu(title: s.label, options: .singleSelection, children: actions)
 }
 
 private func gameMenuRange(_ m: LauncherModel, _ s: Setting) -> UIMenuElement? {
@@ -127,7 +130,7 @@ private func gameMenuRange(_ m: LauncherModel, _ s: Setting) -> UIMenuElement? {
     if m.fixed.contains(s.env) {
         let label = s.validRangeValue(now).map { m.rangeLabel(s, $0) } ?? now
         let action = UIAction(title: s.label, attributes: .disabled) { _ in }
-        action.subtitle = "\(label) · \(GameMenuText.fixedSetting.text)"
+        if #available(iOS 16.0, *) { action.subtitle = "\(label) · \(GameMenuText.fixedSetting.text)" }
         return action
     }
     let span = (spec.bounds.upperBound - spec.bounds.lowerBound) / spec.step

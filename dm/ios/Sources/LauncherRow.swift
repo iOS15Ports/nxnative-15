@@ -316,7 +316,21 @@ struct InfoButton: View {
 #if !os(macOS)
 /// Sizes its one subview to its single-line width up to `cap` (or a narrower proposed width), and to the height it takes when wrapped at that width:
 /// a short note gets a small popover and a long one wraps at the cap instead of being clipped to one line's height.
-private struct FittedWidth: Layout {
+private struct FittedWidth<Content: View>: View {
+    let cap: CGFloat
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        if #available(iOS 16.0, *) {
+            FittedWidthLayout(cap: cap) { content }
+        } else {
+            content.frame(maxWidth: cap)
+        }
+    }
+}
+
+@available(iOS 16.0, *)
+private struct FittedWidthLayout: Layout {
     let cap: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

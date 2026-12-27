@@ -26,7 +26,13 @@ enum PrewarmUpload {
     private static let session = URLSession(configuration: .ephemeral, delegate: PrewarmUploadDelegate(), delegateQueue: nil)
     private static var task: URLSessionTask?
     private static var inFlight = false
-    private static let row = #/S\t[0-9a-f]{16}_b\t[0-7]|C\t[0-9a-f]{16}_b|G\t[0-9a-f]{16}\t[0-9a-f]{16}|(?:R\t|M\t(?:-|[0-9a-f]{16}_b)\t)(?:[0-9a-f]{864}|[0-9a-f]{880}|[0-9a-f]{1008}|[0-9a-f]{1024})/#
+    // NSRegularExpression, not Regex literals: those need iOS 16, this build also targets iOS 15.
+    private static let rowPattern = "S\\t[0-9a-f]{16}_b\\t[0-7]|C\\t[0-9a-f]{16}_b|G\\t[0-9a-f]{16}\\t[0-9a-f]{16}|(?:R\\t|M\\t(?:-|[0-9a-f]{16}_b)\\t)(?:[0-9a-f]{864}|[0-9a-f]{880}|[0-9a-f]{1008}|[0-9a-f]{1024})"
+
+    private static func wholeMatch(_ value: String, _ pattern: String) -> Bool {
+        guard let regex = try? NSRegularExpression(pattern: "^(?:\(pattern))$") else { return false }
+        return regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) != nil
+    }
 
     private struct Receipt: Decodable {
         let sha256: String
@@ -52,12 +58,12 @@ enum PrewarmUpload {
     private static var destination: URL? {
         guard let endpoint = Bundle.main.object(forInfoDictionaryKey: "DMPrewarmUploadURL") as? String,
               var url = URLComponents(string: endpoint), url.scheme == "https",
-              url.host == "script.google.com", url.path.wholeMatch(of: #/\/macros\/s\/[A-Za-z0-9_-]+\/exec/#) != nil,
+              url.host == "script.google.com", wholeMatch(url.path, "/macros/s/[A-Za-z0-9_-]+/exec"),
               url.user == nil, url.password == nil,
               let title = Bundle.main.object(forInfoDictionaryKey: "DMTitleID") as? String,
-              title.wholeMatch(of: #/[0-9A-F]{16}/#) != nil,
+              wholeMatch(title, "[0-9A-F]{16}"),
               let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
-              version.wholeMatch(of: #/[A-Za-z0-9][A-Za-z0-9 ._+()-]{0,63}/#) != nil else { return nil }
+              wholeMatch(version, "[A-Za-z0-9][A-Za-z0-9 ._+()-]{0,63}") else { return nil }
         url.queryItems = [URLQueryItem(name: "title", value: title), URLQueryItem(name: "version", value: version)]
         url.percentEncodedQuery = url.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         url.fragment = nil
@@ -203,7 +209,7 @@ enum PrewarmUpload {
         let trimmed = rawCapture.prefix(through: end)
         guard trimmed.count > 1, let text = String(data: trimmed, encoding: .ascii) else { return nil }
         let lines = text.dropLast().split(separator: "\n", omittingEmptySubsequences: false)
-        guard lines.allSatisfy({ $0.utf8.count <= 1045 && $0.wholeMatch(of: row) != nil }) else { return nil }
+        guard lines.allSatisfy({ $0.utf8.count <= 1045 && wholeMatch(String($0), rowPattern) }) else { return nil }
         guard let shaderMapData else { return Data(trimmed) }
         guard let shaders = loadShaderMap(data: shaderMapData) else { return nil }
         let filtered = lines.filter { rowMatchesShaderMap($0, shaders: shaders) }
@@ -415,7 +421,7 @@ enum PrewarmManifestUpdate {
 
     static var titleID: String? {
         guard let title = Bundle.main.object(forInfoDictionaryKey: "DMTitleID") as? String,
-              title.wholeMatch(of: #/[0-9A-F]{16}/#) != nil else { return nil }
+              wholeMatch(title, "[0-9A-F]{16}") else { return nil }
         return title
     }
 
