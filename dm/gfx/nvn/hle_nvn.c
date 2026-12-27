@@ -3,6 +3,7 @@
 #include "legacy/hle_nvn.c.inc"
 // Classic pacing has no window-change filter to reset.
 void dm_fstep_settle(void) {}
+int nvn_fps_high_now(void) { return 60; }   // classic pacing has no 120 fps hold (hle_fpslock.c)
 #else
 // NVN interface layer: takes over the nvnBootstrapLoader imported by main; the NVN driver in sdk is not executed at all.
 // All NVN_NFUNC (743) NVN names return generated thunks (nvn_thunks.S) — uncounted by default (nvn_thunk_fast), or counting (nvn_thunk) when DM_NVN_COUNT=1 or DM_NVN_TSV (without DM_NVN_TSV_CALLS=0) is set — forwarding to the implementations here:
