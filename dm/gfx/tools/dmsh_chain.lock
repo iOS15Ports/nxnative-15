@@ -2,5 +2,5 @@
 dmsh_xlate	25baeddb6d7da7fe
 xlate_source	bc7fd368e1127b0d
 spirv-cross	65302cea117c41f7
-metal_macosx	Apple metal version 32023.922 (metalfe-32023.922.4)
-metal_iphoneos	Apple metal version 32023.922 (metalfe-32023.922.4)
+metal_macosx	Apple metal version 32023.921 (metalfe-32023.921.6)
+metal_iphoneos	Apple metal version 32023.921 (metalfe-32023.921.6)
