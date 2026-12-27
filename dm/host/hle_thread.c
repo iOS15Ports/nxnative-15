@@ -84,6 +84,7 @@ typedef struct thr {
     int last_svc; uint64_t last_lr;
     int closed, refs;           // Reclaim only after handle close, thread exit and the last reference: synchronization waits and a pause in progress (thr_put)
     uint64_t nsvc;             // SVC count (for the state dump)
+    uint32_t svch[256], svch_seen[256];   // per-SVC counts and their values at the previous dump (svc_thread_dump)
     struct lspin { uint32_t owner; uint8_t lost, skip; uint64_t epoch; } lspin[8][2];   // ArbitrateLock: owners this thread may wait out without sleeping (lock_spin), 2-way set-associative by owner handle
     uint8_t lspin_next[8];
     _Atomic uint64_t nlspin, nlspin_lost; uint64_t nlspin_seen, nlspin_lost_seen;   // lock waits that ended while the thread polled the word and those that went on to sleep, with both counts at the last power report (dm_yield_top)
@@ -1914,7 +1915,7 @@ static void lock_owner_red(const char *svc, uint64_t addr, uint32_t word, uint32
         svc, word, (unsigned long long)addr, owner, role, thread, answer, from, at, k == 7 ? " (no more of these lines are logged)" : "");
 }
 static int svc_thread_impl(int num, uint64_t *regs, thr_t *me) {
-    if (me) { me->last_svc = num; me->last_lr = regs[30]; me->nsvc++; }
+    if (me) { me->last_svc = num; me->last_lr = regs[30]; me->nsvc++; if (num >= 0 && num < 256) me->svch[num]++; }
     if (g_flag.thr && num != 0x0B) LOG("[%#x] svc %#x x0=%#llx x1=%#llx x2=%#llx x3=%#llx", me ? me->handle : 0, num, regs[0], regs[1], regs[2], regs[3]);
     switch (num) {
     case 0x08: {  // CreateThread(→w1 handle; x1 entry, x2 argument, x3 stack top, w4 priority, w5 core)
