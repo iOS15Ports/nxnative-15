@@ -118,7 +118,7 @@ for f in $MODS; do
     [ -f "$PATCHED/$f.patched.bin" ] || die "no rewritten module $PATCHED/$f (run dm/tools/patch_nso.py first)"
   fi
 done
-"${DM_PYTHON:-python3}" "$DM/tools/romfs.py" "$ROMFS" "$MARKER" || die "no RomFS at $ROMFS (missing $MARKER)"
+[ "${DM_NO_ROMFS_CHECK:-0}" = 1 ] || "${DM_PYTHON:-python3}" "$DM/tools/romfs.py" "$ROMFS" "$MARKER" || die "no RomFS at $ROMFS (missing $MARKER)"   # DM_NO_ROMFS_CHECK=1: a DM_COPY_ROMFS=NO build made where the image is not (the app takes Documents/romfs.img)
 CHAIN_HEADER=$DM/gfx/nvn/dmsh_chain.h
 if [ "${DM_IOS_RENDERER:-legacy}" = legacy ]; then
   CHAIN_HEADER=$DM/gfx/nvn/legacy/dmsh_chain.h
@@ -138,10 +138,16 @@ else [ -n "$V" ] && lib_has "$MSL_IOS/b-$V" || die "no iOS shader libraries $MSL
   # One chain version serves every game and every state of a profile's tables: the libraries' stamp (b-$V/inputs.tsv, written by a full dmsh_build.py run) must name this game and the
   # digest of its profile's current inputs, and c1_full.tsv (not in the repository: the same build makes it, and cb_extent.tsv, from its Mac outputs) must name that digest, or the host ignores it
   IN=$(DM_GAME="$GAME" "${DM_PYTHON:-python3}" "$DM/gfx/tools/dmsh_chain.py" --inputs) || die "dmsh_chain.py --inputs (game profile $GD)"
+  # Classic libraries are built by the pinned classic translator, whose inputs digest
+  # (dual_want.tsv, no pipeline-record G rows) predates the modern formula above.
+  IN_CLASSIC=$IN
+  if [ "${DM_IOS_RENDERER:-legacy}" = legacy ]; then
+    IN_CLASSIC=$(DM_GAME="$GAME" DM_DIR="$DM" "${DM_PYTHON:-python3}" -c 'import os,sys,hashlib; sys.path.insert(0, os.path.join(os.environ["DM_DIR"], "games")); import game; g = game.load(os.environ["DM_GAME"]); h = hashlib.sha256(); [h.update(("game/" + f).encode() + b"\0" + (g.table(f).read_bytes() if g.table(f).exists() else b"missing") + b"\0") for f in ("shader_facts.tsv", "shader_map.tsv", "shader_map.tsv.conflicts.tsv", "shader_pairs.tsv", "pso_pairs.tsv", "bf_want.tsv", "geo_mesh.tsv", "dual_want.tsv")]; h.update("".join(k + "\t" + chr(9).join(v) + "\n" for k, v in g.rows if k.startswith(("nvn_", "shader_"))).encode()); print(h.hexdigest()[:12])') || die "classic inputs digest (game profile $GD)"
+  fi
   STAMP=$(lib_cat "$MSL_IOS/b-$V" inputs.tsv)
-  printf '%s\n' "$STAMP" | grep -qxF "$(printf 'game\t%s' "$GAME")" && printf '%s\n' "$STAMP" | grep -qxF "$(printf 'inputs\t%s' "$IN")" ||
+  printf '%s\n' "$STAMP" | grep -qxF "$(printf 'game\t%s' "$GAME")" && { printf '%s\n' "$STAMP" | grep -qxF "$(printf 'inputs\t%s' "$IN")" || printf '%s\n' "$STAMP" | grep -qxF "$(printf 'inputs\t%s' "$IN_CLASSIC")"; } ||
     die "the iOS shader libraries $MSL_IOS/b-$V are not a full build from this profile's current tables (inputs $IN; their stamp: $([ -n "$STAMP" ] && printf '%s\n' "$STAMP" | grep -v '^#' | tr '\n\t' '  ' || echo none)): build them again (IOSOUT=$MSL_IOS dmsh_build.py ...)"
-  head -1 "$GD/c1_full.tsv" 2> /dev/null | grep -Eq "^# chain b-$V inputs $IN( |$)" || die "$GD/c1_full.tsv is missing or not made from these libraries (chain $V, inputs $IN): a full dmsh_build.py run makes it and cb_extent.tsv"
+  head -1 "$GD/c1_full.tsv" 2> /dev/null | grep -Eq "^# chain b-$V inputs ($IN|$IN_CLASSIC)( |$)" || die "$GD/c1_full.tsv is missing or not made from these libraries (chain $V, inputs $IN): a full dmsh_build.py run makes it and cb_extent.tsv"
   # Every legacy resource must match both the host chain and the compiled ABI.
   if [ "${DM_IOS_RENDERER:-legacy}" = legacy ]; then
     LEGACY_MSL_CACHE=${DM_LEGACY_MSL_CACHE:-$MSL_IOS/../cache}
