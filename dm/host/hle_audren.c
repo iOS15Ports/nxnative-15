@@ -24,7 +24,6 @@
 
 void *dm_guest_thread_spawn(void (*fn)(void *), void *arg, int prio, size_t stack_size);
 
-static _Atomic float g_dev_vol = 1.0f;   // SetAudioDeviceOutputVolume: the device volume the game set, a gain on the renderer's output
 void dm_guest_thread_join(void *tt);
 void *dm_pcmout_open(int ch);
 void dm_pcmout_close(void *k);
@@ -115,7 +114,7 @@ typedef struct {
     int manual;                              // opened explicitly as CPU + manual (device 1, mode 1): driven by the game, no host render thread, capture or event clearing
     void *render_tt;                         // the render thread (ThreadType from dm_guest_thread_spawn): Close joins it before the SDK tears the renderer down
     int16_t frame[FRAME_MAX * DM_AUDIO_SINK_CHANNELS]; int frame_n;   // the latest frame (six channels plus their stereo fold)
-    _Atomic uint64_t frames, nonsilent, updates, renders;
+    _Atomic uint64_t frames, nonsilent, clipped, updates, renders;
     uint64_t last_r; int updated;            // for DM_AUDREN_TRACE: render count at the last update
     // Serializes render_main's exec() + SignalSystemEvent against h_ars_Update's orig() + ClearSystemEvent (matching Horizon's AudioRenderSystem lock),
     // and wakes render_main out of its paced wait on Close. Take with dm_host_lock so a woken guest thread waiting for it counts as blocked.
@@ -585,9 +584,9 @@ static int capture(ar_t *a, const uint8_t *cl, size_t len, int16_t *dst) {   // 
                 else { f[6] = f[0]; f[7] = f[1]; }
             }
             uint32_t nout = rate == 48000 ? samples : up_3_2(a, st, samples, st, DM_AUDIO_SINK_CHANNELS);
-            uint64_t loud = 0;
+            uint64_t loud = 0, clamped = 0;
             for (uint32_t s = 0; s < nout * DM_AUDIO_SINK_CHANNELS; s++) {
-                int32_t v = st[s]; v = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
+                int32_t v = st[s]; if (v > 32767 || v < -32768) clamped++; v = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
                 dst[s] = (int16_t)v; loud |= (uint64_t)v;
             }
             atomic_fetch_add(&a->frames, 1); if (loud) atomic_fetch_add(&a->nonsilent, 1); if (clamped) atomic_fetch_add(&a->clipped, clamped);
