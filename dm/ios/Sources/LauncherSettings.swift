@@ -172,8 +172,29 @@ final class LauncherModel: ObservableObject {
 
     private let defaults: UserDefaults
 
+    private static func supportedOnCurrentOS(_ s: Setting) -> Setting? {
+        #if os(iOS)
+        switch s.env {
+        case "DM_METAL_HUD":
+            guard #available(iOS 16.0, *) else { return nil }
+        case "DM_PSO_MTL4", "DM_PSO_PREBUILD":
+            guard #available(iOS 26.0, *) else { return nil }
+        case "DM_PRESENT_UPSCALE":
+            if #available(iOS 16.0, *) { return s }
+            guard let opts = s.options else { return s }
+            let kept = opts.filter { $0.first != "metalfx" }
+            guard kept.count > 1 else { return nil }
+            return Setting(env: s.env, kind: s.kind, label: s.label, note: s.note, def: kept.contains { $0.first == s.def } ? s.def : kept[0][0], section: s.section, needs: s.needs, level: s.level, base: s.base, options: kept, min: s.min, max: s.max, step: s.step, on: s.on, off: s.off)
+        default:
+            break
+        }
+        #endif
+        return s
+    }
+
     init(_ settings: [Setting], defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        let settings = settings.compactMap(Self.supportedOnCurrentOS)
         self.settings = settings
         let env = ProcessInfo.processInfo.environment
         fromLaunch = Set((env["DM_ENV_LAUNCH_KEYS"] ?? "").split(separator: " ").map(String.init))
