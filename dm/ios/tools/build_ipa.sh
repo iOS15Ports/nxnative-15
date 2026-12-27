@@ -37,7 +37,7 @@ fi
 t() { echo "[$(date +%T)] $*"; }; die() { t "FAIL: $*"; exit 1; }
 case "${DM_IOS_RENDERER:-legacy}" in
   legacy)
-    case "${DM_IOS_DEPLOYMENT_TARGET:-${DM_IOS_MIN:-16.1}}" in 15.5|15.6|16.1|17.0) ;; *) die "classic renderer supports deployment target 15.5, 15.6, 16.1 or 17.0" ;; esac
+    case "${DM_IOS_DEPLOYMENT_TARGET:-${DM_IOS_MIN:-16.1}}" in 15.0|15.5|15.6|16.1|17.0) ;; *) die "classic renderer supports deployment target 15.0, 15.5, 15.6, 16.1 or 17.0" ;; esac
     export DM_IOS_DEPLOYMENT_TARGET=${DM_IOS_DEPLOYMENT_TARGET:-${DM_IOS_MIN:-16.1}} ;;
   metal4) export DM_IOS_DEPLOYMENT_TARGET=26.0 ;;
   *) die "DM_IOS_RENDERER must be legacy or metal4" ;;
