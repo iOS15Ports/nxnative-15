@@ -292,6 +292,7 @@ static int cp_handle_key(GCKeyCode code, BOOL pressed);   // Controller applet p
     CALayer *_controls;                            // holds every control layer: hidden while a physical controller is connected or after a mapped keyboard key press until a direct screen touch (the view itself stays, for game touches)
     BOOL _padOff;                                  // virtual controls are hidden (physical controller connected, or hidden by keyboard use): touches go to the game unless a direct touch restores keyboard-hidden controls
     BOOL _padConnected;                            // a physical controller is connected (GameController or Switch 2 Bluetooth)
+    BOOL _padHidden;                               // DM_PAD=0: no touch controls drawn, menu button included
     BOOL _kbHidden;                                // a mapped physical keyboard key hid the virtual controls until the next direct screen touch or keyboard disconnect
     GCKeyboard *_keyboard;                         // coalesced physical keyboard (GameController)
     NSHashTable<id> *_textEditing;                 // active UITextField / UITextView editors; weak so a deallocated field never sticks editing on
@@ -404,7 +405,7 @@ static BOOL parseMenuPosition(NSString *value, CGPoint *out) {
         if (menuMode && !strcmp(menuMode, "off")) _menuMode = DmMenuModeOff;
         else if (menuMode && !strcmp(menuMode, "fade")) _menuMode = DmMenuModeFade;
         else _menuMode = DmMenuModeDim;
-        _menu.hidden = _menuMode == DmMenuModeOff;   // read once per start: the gear is the only way into the in-game menu, so that menu does not offer this switch
+        _menu.hidden = _menuMode == DmMenuModeOff || _padHidden;   // read once per start: the gear is the only way into the in-game menu, so that menu does not offer this switch
         [self showMenu];
         NSNumber *swipe = [NSUserDefaults.standardUserDefaults objectForKey:self.swipeKey];
         _swipeEnabled = swipe ? swipe.boolValue : getenv("DM_LIBRARY_GAME_ID") != NULL;
@@ -1072,7 +1073,7 @@ static void placeLabel(CATextLayer *t, CGPoint c, CGFloat fs) {
 }
 
 - (void)updateControlsVisibility {
-    BOOL hidden = _padConnected || _kbHidden;
+    BOOL hidden = _padConnected || _kbHidden || _padHidden;
     if (_padOff == hidden) return;
     _padOff = hidden;
     _controls.hidden = hidden;
