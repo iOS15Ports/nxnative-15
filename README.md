@@ -1,4 +1,4 @@
-# nxnative — iOS 16 / iOS 17 compatibility
+# nxnative — iOS 15.0+ / 16 / 17 compatibility
 
 **Nintendo Switch native execution for iPhone and iPad, including an iOS/iPadOS 16.1+ legacy Metal backend.** This is [widmonstertony's compatibility fork](https://github.com/widmonstertony/nxnative). The default [`main` branch](https://github.com/widmonstertony/nxnative/tree/main) includes all iOS 16 and 17 compatibility work. It retains the Metal 4 target for supported devices on iOS 26 or later.
 

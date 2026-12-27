@@ -246,8 +246,8 @@ int dm_opmode(void);   // hle_oe.c: 0 = handheld
 - (void)menuOpen:(BOOL)open;
 - (BOOL)menuRevealedBy:(UIEvent *)e;
 @end
-// The menu button: a UIButton whose menu is the in-game menu (UIKit draws it and takes the touches while it is open). Its hit circle is larger than the drawn one, and a key nearer
-// to the touch wins (− / + sit beside it), so it asks the pad
+// The layout button: a UIButton labelled with the current layout, one tap going to the next. Its hit circle is larger than the drawn one, and a key nearer to the touch wins
+// (− / + sit beside it), so it asks the pad
 @interface DmMenuButton : UIButton
 @end
 @implementation DmMenuButton
@@ -348,6 +348,9 @@ static BOOL parseMenuPosition(NSString *value, CGPoint *out) {
             }];
         }
         self.multipleTouchEnabled = YES; self.opaque = NO; self.backgroundColor = UIColor.clearColor;
+        const char *pad = getenv("DM_PAD");   // 0: nothing drawn, the menu button included; the view stays so game touches still reach the game
+        _padHidden = pad && !strcmp(pad, "0");
+        if (_padHidden) LOG("front end: touch controls off (DM_PAD=0)");
         const char *feedback = getenv("DM_TOUCH_HAPTICS");
         if (!feedback || atoi(feedback)) {
             _touchFeedback = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];

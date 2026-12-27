@@ -23,6 +23,8 @@
 #include <unistd.h>
 
 void *dm_guest_thread_spawn(void (*fn)(void *), void *arg, int prio, size_t stack_size);
+
+static _Atomic float g_dev_vol = 1.0f;   // SetAudioDeviceOutputVolume: the device volume the game set, a gain on the renderer's output
 void dm_guest_thread_join(void *tt);
 void *dm_pcmout_open(int ch);
 void dm_pcmout_close(void *k);
@@ -588,8 +590,8 @@ static int capture(ar_t *a, const uint8_t *cl, size_t len, int16_t *dst) {   // 
                 int32_t v = st[s]; v = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
                 dst[s] = (int16_t)v; loud |= (uint64_t)v;
             }
-            atomic_fetch_add(&a->frames, 1); if (loud) atomic_fetch_add(&a->nonsilent, 1);
-            uint64_t f = atomic_load(&a->frames); if (f == 200 || f % 12000 == 0) LOG("audren: renderer %d rendered %llu frames, %llu of them not silent", ar_index(a), (unsigned long long)f, (unsigned long long)atomic_load(&a->nonsilent));
+            atomic_fetch_add(&a->frames, 1); if (loud) atomic_fetch_add(&a->nonsilent, 1); if (clamped) atomic_fetch_add(&a->clipped, clamped);
+            uint64_t f = atomic_load(&a->frames); if (f == 200 || f % 12000 == 0) LOG("audren: renderer %d rendered %llu frames, %llu of them not silent, %llu samples saturated", ar_index(a), (unsigned long long)f, (unsigned long long)atomic_load(&a->nonsilent), (unsigned long long)atomic_load(&a->clipped));
             return (int)nout;
         }
         c += size;
@@ -759,6 +761,7 @@ HLE_FORCE("_ZN2nn5audio6server17AudioRenderSystem29ExecuteAudioRendererRendering
 // keeping polling drivers (Bink in Batman: Arkham Asylum) non-blocking and event-driven drivers (DRAGON QUEST XI S's CoreAudioOut) paced at 5 ms on the renderer event.
 HLE_FORCE("_ZN2nn5audio6server17AudioRenderSystem6UpdateEPvmS3_mPKvm", "renderer update: run the SDK update and clear the renderer event atomically against rendering, as Horizon's service does",
           Result, h_ars_Update, uint8_t *sys, void *o, size_t on, void *p, size_t pn, const void *in, size_t inn) {
+    { static int n; n++; if (n <= 300 || n % 600 == 0) LOG("[audren] update sys=%p #%d", (void *)sys, n); }   // every 600 updates (10 s at 60 Hz) after the first 300: whether the game still drives its renderer
     static Result (*orig)(void *, void *, size_t, void *, size_t, const void *, size_t); if (!orig) orig = gsym("_ZN2nn5audio6server17AudioRenderSystem6UpdateEPvmS3_mPKvm");
     ar_t *a = ar_of_sys(sys);
     if (!a || a->manual) return orig(sys, o, on, p, pn, in, inn);   // explicit CPU+manual renderers are driven by the game

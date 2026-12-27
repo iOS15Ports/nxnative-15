@@ -1558,10 +1558,10 @@ NVN(nvnProgramSetShaders, NVNboolean, NVNprogram *p, int n, const NVNshaderData 
             void *c = malloc(nctl); memcpy(c, sd[i].control, nctl); o->sd[i].control = c;
         }
         // Diagnostic: trace the loader of selected shader keys (comma-separated hex).
-        if (trace && (k->ok & (1u << i))) {
-            char key[17]; for (int j = 0; j < 8; j++) snprintf(key + j * 2, 3, "%02x", k->key[i][j]);
+        if (trace && (k->ok & (1u << st))) {
+            char key[17]; for (int j = 0; j < 8; j++) snprintf(key + j * 2, 3, "%02x", k->key[st][j]);
             if (strstr(trace, key)) {
-                LOG("[nvn] ProgramSetShaders key=%s control=%p code=%#llx", key, sd[i].control, (unsigned long long)sd[i].data);
+                LOG("[nvn] ProgramSetShaders key=%s stage=%d control=%p code=%#llx", key, st, sd[i].control, (unsigned long long)sd[i].data);
                 dm_backtrace((uint64_t)__builtin_frame_address(0));
             }
         }

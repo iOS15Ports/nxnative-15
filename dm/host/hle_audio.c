@@ -66,6 +66,7 @@ typedef struct {
     int id;                            // open sequence number (#N in the log; tells simultaneous outputs apart, e.g. Engage's Wwise and Unity's built-in FMOD)
     int nlog;                          // Start / Stop / Close lines logged so far (at most 32 per output)
     _Atomic uint64_t under_n, under_b; // underruns: times the pending queue was empty when the callback needed data / zero-filled bytes
+    _Atomic uint64_t appended, released;   // blocks the game handed over / blocks the output finished playing: a gap that grows means the game's pool is losing buffers
     uint64_t st_calls, st_count, st_qsum, st_u0, st_ub0; uint32_t st_fmin, st_fmax;   // callback-owned accumulators
     audio_stats st_report; _Atomic int st_pending; // one snapshot, consumed by the watchdog or Close under g_aos_lock
     FILE *dump; int dump_tried, dump_ch;           // DM_AUDIO_DUMP: this output's own file (audio_dump), opened at its first accepted block; dump_ch latched at open
@@ -102,6 +103,19 @@ void dm_audio_mute_set(int on) {
     int want = on ? 1 : 0;
     int prev = atomic_exchange_explicit(&g_muted, want, memory_order_acq_rel);
     if (prev >= 0 ? prev != want : want) LOG("audio: %s", want ? "muted" : "unmuted");
+}
+// The iOS frontend asks for this when the audio session changes (interruption, route change):
+// one line per open output, so the log shows what the game still holds.
+void dm_audio_diagnostics(const char *why) {
+    pthread_mutex_lock(&g_aos_lock);
+    for (int i = 0; i < AOMAX; i++) {
+        aout *a = g_aos[i]; if (!a) continue;
+        LOG("audio #%d (%s): state=%d backend=%d au=%s callbacks=%llu queued=%u suspended=%d",
+            a->id, why ? why : "requested", atomic_load(&a->state), a->backend, a->au ? "ready" : "missing",
+            (unsigned long long)atomic_load(&a->cb_n),
+            (unsigned)atomic_load(&a->q_tail) - (unsigned)atomic_load(&a->q_head), g_suspended);
+    }
+    pthread_mutex_unlock(&g_aos_lock);
 }
 static aout *ao(const void *g) { aout *a = objmap_get(g); if (!a) die("AudioOut %p was not created by the host", g); return a; }
 // the call site as "module+offset"; "host" when the host itself calls (in-process audio renderer)
@@ -697,7 +711,7 @@ static int stats_take(aout *a, audio_report *r) {
 }
 static void stats_log(const audio_report *r) {
     const audio_stats *s = &r->stats;
-    LOG("audio #%d device callbacks %llu: %u–%u frames each, %.1f blocks queued on average at callback; in these %llu, %llu underruns, %.1f ms zero-padded", r->id,
+    LOG("audio #%d device callbacks %llu: %u–%u frames each, %.1f blocks queued on average at callback; in these %llu, %llu underruns, %.1f ms zero-padded; %llu blocks appended, %llu released, %llu still queued", r->id,
         (unsigned long long)s->calls, s->fmin, s->fmax, (double)s->qsum / s->count, (unsigned long long)s->count,
         (unsigned long long)s->underruns, s->zero_bytes / (2.0 * r->ch) / (r->rate / 1000.0));
     if (s->health) LOG("audio #%d health at callback %llu: submitted=%u released=%u reclaimed=%u notify=%llu/%llu pending=%u armed=%u AU_requested_frames=%llu AU_capacity_bytes=%llu; cumulative independent snapshots, not a synchronized queue view", r->id,

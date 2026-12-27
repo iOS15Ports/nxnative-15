@@ -7353,8 +7353,12 @@ _nvnth_734:
     add x16, x16, _nvn_slot@PAGEOFF
     mov x17, #11744
     add x16, x16, x17
-    mov x17, #1
-    stadd x17, [x16]
+    str x15, [sp, #-16]!
+1:  ldxr x17, [x16]
+    add x17, x17, #1
+    stxr w15, x17, [x16]
+    cbnz w15, 1b
+    ldr x15, [sp], #16
     ldr x17, [x16, #8]
     br x17
     .globl _nvnth_735
@@ -7363,8 +7367,12 @@ _nvnth_735:
     add x16, x16, _nvn_slot@PAGEOFF
     mov x17, #11760
     add x16, x16, x17
-    mov x17, #1
-    stadd x17, [x16]
+    str x15, [sp, #-16]!
+1:  ldxr x17, [x16]
+    add x17, x17, #1
+    stxr w15, x17, [x16]
+    cbnz w15, 1b
+    ldr x15, [sp], #16
     ldr x17, [x16, #8]
     br x17
     .globl _nvnth_736
@@ -7373,8 +7381,12 @@ _nvnth_736:
     add x16, x16, _nvn_slot@PAGEOFF
     mov x17, #11776
     add x16, x16, x17
-    mov x17, #1
-    stadd x17, [x16]
+    str x15, [sp, #-16]!
+1:  ldxr x17, [x16]
+    add x17, x17, #1
+    stxr w15, x17, [x16]
+    cbnz w15, 1b
+    ldr x15, [sp], #16
     ldr x17, [x16, #8]
     br x17
     .globl _nvnth_737
@@ -7383,8 +7395,12 @@ _nvnth_737:
     add x16, x16, _nvn_slot@PAGEOFF
     mov x17, #11792
     add x16, x16, x17
-    mov x17, #1
-    stadd x17, [x16]
+    str x15, [sp, #-16]!
+1:  ldxr x17, [x16]
+    add x17, x17, #1
+    stxr w15, x17, [x16]
+    cbnz w15, 1b
+    ldr x15, [sp], #16
     ldr x17, [x16, #8]
     br x17
     .globl _nvnth_738
@@ -7393,8 +7409,12 @@ _nvnth_738:
     add x16, x16, _nvn_slot@PAGEOFF
     mov x17, #11808
     add x16, x16, x17
-    mov x17, #1
-    stadd x17, [x16]
+    str x15, [sp, #-16]!
+1:  ldxr x17, [x16]
+    add x17, x17, #1
+    stxr w15, x17, [x16]
+    cbnz w15, 1b
+    ldr x15, [sp], #16
     ldr x17, [x16, #8]
     br x17
     .globl _nvnth_739
@@ -7403,8 +7423,12 @@ _nvnth_739:
     add x16, x16, _nvn_slot@PAGEOFF
     mov x17, #11824
     add x16, x16, x17
-    mov x17, #1
-    stadd x17, [x16]
+    str x15, [sp, #-16]!
+1:  ldxr x17, [x16]
+    add x17, x17, #1
+    stxr w15, x17, [x16]
+    cbnz w15, 1b
+    ldr x15, [sp], #16
     ldr x17, [x16, #8]
     br x17
     .globl _nvnth_740
@@ -7413,8 +7437,12 @@ _nvnth_740:
     add x16, x16, _nvn_slot@PAGEOFF
     mov x17, #11840
     add x16, x16, x17
-    mov x17, #1
-    stadd x17, [x16]
+    str x15, [sp, #-16]!
+1:  ldxr x17, [x16]
+    add x17, x17, #1
+    stxr w15, x17, [x16]
+    cbnz w15, 1b
+    ldr x15, [sp], #16
     ldr x17, [x16, #8]
     br x17
     .globl _nvnth_741
@@ -7423,8 +7451,12 @@ _nvnth_741:
     add x16, x16, _nvn_slot@PAGEOFF
     mov x17, #11856
     add x16, x16, x17
-    mov x17, #1
-    stadd x17, [x16]
+    str x15, [sp, #-16]!
+1:  ldxr x17, [x16]
+    add x17, x17, #1
+    stxr w15, x17, [x16]
+    cbnz w15, 1b
+    ldr x15, [sp], #16
     ldr x17, [x16, #8]
     br x17
     .globl _nvnth_742
@@ -7433,8 +7465,12 @@ _nvnth_742:
     add x16, x16, _nvn_slot@PAGEOFF
     mov x17, #11872
     add x16, x16, x17
-    mov x17, #1
-    stadd x17, [x16]
+    str x15, [sp, #-16]!
+1:  ldxr x17, [x16]
+    add x17, x17, #1
+    stxr w15, x17, [x16]
+    cbnz w15, 1b
+    ldr x15, [sp], #16
     ldr x17, [x16, #8]
     br x17
     .globl _nvnthf_0

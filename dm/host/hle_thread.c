@@ -66,6 +66,7 @@ typedef struct thr {
     pthread_t pt; pthread_cond_t cv;
     // Current wait: kind 0=none 1=lock 2=condition 3=address 4=synchronization object
     int wkind, woke; uint64_t waddr, wkey; uint32_t wtag; int64_t wres;
+    int wtype; int64_t wcmp;   // WaitForAddress (0x34): the arbitration type and the value it compares with (thread state dump)
     _Atomic int sleeping;      // inside SleepThread's timed sleep (not runnable; used by dm_yield_to_core_peers)
     int yield_pending;         // this caller woke a higher-priority thread pinned to its core: hand off before returning to guest code
     int hand_dirty;            // this thread published its current hand_epoch (note_runnable / StartThread) during the active SVC
@@ -1327,6 +1328,7 @@ static void thr_bt(thr_t *t) {
     }
     fprintf(stderr, "%s\n", line);
 }
+uint32_t dm_cur_thread_handle(void) { thr_t *t = cur(); return t ? t->handle : 0; }   // the guest thread running now (observation gates label their lines with it)
 void svc_thread_dump(void) {
     static const char *kinds[] = {"running/not waiting", "mutex", "condvar", "address", "sync object"};
     int nh = 0; for (int i = 1; i < MAX_H; i++) nh += g_h[i].type != O_FREE;
@@ -1353,6 +1355,10 @@ void svc_thread_dump(void) {
         fprintf(stderr, "[dm] thread %#x '%s' priority %d core %d mask %#llx CPU %.2fs svc %llu %s%s%s waits:%s addr=%#llx%s last svc %#x lr=%s+%#llx\n", t->handle, nm, t->prio, t->core, (unsigned long long)t->mask,
                 cpu, t->nsvc, t->exited ? "exited" : "", t->started ? "" : "not started", life, kinds[t->wkind & 7], t->waddr, own, t->last_svc,
                 m ? m->name : "?", m ? t->last_lr - (uint64_t)m->base : t->last_lr);
+        { uint32_t d[3] = {0, 0, 0}; int idx[3] = {0, 0, 0};   // What this thread has been doing since the previous dump: its three most frequent SVCs (a thread spinning in one SVC, or a busy mix, is told apart here)
+          for (int k = 0; k < 256; k++) { uint32_t dd = t->svch[k] - t->svch_seen[k]; t->svch_seen[k] = t->svch[k];
+              for (int j = 0; j < 3; j++) if (dd > d[j]) { for (int q = 2; q > j; q--) { d[q] = d[q - 1]; idx[q] = idx[q - 1]; } d[j] = dd; idx[j] = k; break; } }
+          if (d[0]) fprintf(stderr, "[dm]   %#x svc since last dump: %#x×%u %#x×%u %#x×%u\n", t->handle, idx[0], d[0], idx[1], d[1], idx[2], d[2]); }
         if (have_raw) { char hx[200]; int q = 0; for (int i = 0; i < 64; i += 4) q += snprintf(hx + q, sizeof hx - q, "%08x ", *(uint32_t *)(raw + i));
                         fprintf(stderr, "[dm]   %#x waited-for object, 64 bytes from %#llx: %s\n", t->handle, t->waddr & ~0xfull, hx); }
         // A thread in an SVC: the guest code that called it, from its stack. Engines built without frame pointers (Batman: Arkham Knight's Unreal Engine 3) leave the frame-pointer backtrace
