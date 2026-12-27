@@ -3891,8 +3891,8 @@ static __unsafe_unretained NvProg *prog_get(const prog_t *cp) {   // Called only
             MLOG("【红】着色器 %s（%s）加载失败：先跑 dm/gfx/tools/dmsh_build.py 出包", k.UTF8String, stageName.UTF8String);
         }
     }
-    if (!o->sh[0]) {
-        // Diagnostic: a render program without a vertex stage is drawn as nothing (black screen).
+    if (!o->sh[0] && (p->sd[0].control || p->sd[0].data || !o->sh[1])) {
+        // Diagnostic: a render program without a vertex stage is drawn as nothing (black screen). Pixel-only split-stage programs (null vertex slot + valid pixel shader) are merged at draw time.
         NSMutableString *ds = [NSMutableString stringWithFormat:@"nstage=%u", p->nstage];
         for (unsigned i = 0; i < p->nstage; i++) {
             uint8_t md[8] = {0}; prog_key(p, i, md);
