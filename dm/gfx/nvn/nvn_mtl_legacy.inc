@@ -633,7 +633,10 @@ static void pool_nocopy_failure(uintptr_t a, uintptr_t b, uintptr_t pg) {
 }
 void mtl_pool_add(const void *mem, uint64_t size) {
     mtl_init(); g_reg_gen++;
+    // Initial registration must precede nvn_dirty_add_range on legacy Metal.
+    // Keep first-use residency, but obtain the no-copy buffer while writable.
     uintptr_t pg = (uintptr_t)getpagesize(), lo = (uintptr_t)mem, hi = lo + size;
+    if (!mem || !size || hi < lo || hi > UINTPTR_MAX - (pg - 1)) MDIE("Invalid pool interval");
     uintptr_t a = lo & ~(pg - 1), b = (hi + pg - 1) & ~(pg - 1);
     id<MTLBuffer> buf = [g_dev newBufferWithBytesNoCopy:(void *)a length:b - a options:MTLResourceStorageModeShared deallocator:nil];
     // Restored from the original backend: pinning an otherwise valid VM span
@@ -647,10 +650,19 @@ void mtl_pool_add(const void *mem, uint64_t size) {
     }
     if (!buf) { pool_nocopy_failure(a, b, pg); MDIE("Cannot register no-copy memory pool %p+%#llx", mem, (unsigned long long)size); }
     pthread_mutex_lock(&g_mu);
-    if (g_npool == g_cap) { g_cap = g_cap ? g_cap * 2 : 64; g_pools = realloc(g_pools, g_cap * sizeof *g_pools); }
+    if (g_npool == g_cap) {
+        if (g_cap > INT_MAX/2) MDIE("Pool table overflow");
+        int cap = g_cap ? g_cap * 2 : 64;
+        pool_ent *grown = realloc(g_pools, (size_t)cap * sizeof *g_pools);
+        if (!grown) MDIE("Pool table allocation failed");
+        g_pools = grown; g_cap = cap;
+    }
     g_pidx_ok = 0; g_plast = -1; atomic_fetch_add(&g_pool_gen, 1);   // the address index and the per-thread caches are invalid (pool_find, pc_get)
     g_pools[g_npool++] = (pool_ent){lo, hi, a, buf, legacy_buffer_gpu(buf), mem, 0};   // not in the residency set yet: put in the first time it is addressed (pool_res)
     g_pool_adds++;
+    if (g_pool_adds == 1 || size >= (64ull << 20))
+        MLOG("[mem] pool registered before tracking size=%#llx span=%#llx",
+             (unsigned long long)size, (unsigned long long)(b-a));
     [g_keep addObject:buf];
     pthread_mutex_unlock(&g_mu);
 }
@@ -4376,7 +4388,21 @@ static const prog_t *bind_stages(const prog_t *p, int stages) {
     // The mask says which of the program stages to bind, not which stages it replaces:
     // CARTAGRA binds a vertex-only and a pixel-only program alternately with ALL (31), and
     // the second must not wipe the first. Only stages the program actually holds are taken.
-    for (int st = 0; st < 5; st++) if ((stages >> st & 1) && (p->sd[st].control || p->sd[st].data)) S.bst[st] = p;
+    // A NULL program explicitly unbinds every selected stage. A non-NULL
+    // program can supply only part of the mask. Preserve the other bindings.
+    for (int st = 0; st < 5; st++) {
+        if ((stages >> st & 1) && (!p || p->sd[st].control || p->sd[st].data))
+            S.bst[st] = p;
+    }
+    if (!p && (stages & 0x1f)) {
+        static uint32_t logged_masks;
+        const unsigned mask = (unsigned)stages & 0x1fu;
+        const uint32_t bit = UINT32_C(1) << mask;
+        if (!(logged_masks & bit)) {
+            logged_masks |= bit;
+            MLOG("legacy shader unbind mask=%#x vertex=%d fragment=%d", mask, S.bst[0] != NULL, S.bst[1] != NULL);
+        }
+    }
     const prog_t *v = S.bst[0];
     if (!v) return NULL;
     int same = 1; for (int st = 1; st < 5; st++) if (S.bst[st] && S.bst[st] != v) same = 0;
